@@ -116,7 +116,6 @@
         3: { name: "🟢 緑チーム", class: "team-3" }
     };
 
-    // 3. シャッフル関数
     function shuffle(array) {
         for (let i = array.length - 1; i > 0; i--) {
             let j = Math.floor(Math.random() * (i + 1));
@@ -125,15 +124,9 @@
         return array;
     }
 
-    // 4. 盤面の初期化
     function initBoard() {
-        // 83キャラからランダムにシャッフル
         let shuffledAll = shuffle([...allCharacters]);
-        
-        // 先頭24キャラを抽出
         let selected = shuffledAll.slice(0, 24);
-        
-        // 12番目（中央）に FREE を挿入して25枚にする
         selected.splice(12, 0, "FREE");
         boardChars = selected;
 
@@ -147,9 +140,9 @@
             
             if (boardChars[i] === "FREE") {
                 cell.classList.add('free');
+                // FREEマスは文字も画像も入れない（背景色のみ）
             } else {
                 const img = document.createElement('img');
-                // images/wario.png のように読み込む
                 img.src = `images/${boardChars[i]}.png`;
                 img.style.opacity = "0.3"; 
                 img.onerror = function() {
@@ -166,102 +159,119 @@
         updateUI();
     }
 
-        // クリック処理
-        function handleCellClick(idx) {
-            const r = Math.floor(idx / 5);
-            const c = idx % 5;
-            
-            if (isOverwriteMode) {
-                if (boardColors[idx] === currentTeam || CHAR_NAMES[idx] === "FREE") return;
-                if (overwriteCounts[currentTeam] >= MAX_OV) {
-                    alert("上書き上限です！");
-                    return;
-                }
-                overwriteCounts[currentTeam]++;
-            } else {
-                if (boardColors[idx] !== 0) return;
-                if (!getValidMoves().includes(idx)) return;
+    function handleCellClick(idx) {
+        const r = Math.floor(idx / 5);
+        const c = idx % 5;
+        
+        if (isOverwriteMode) {
+            // 上書きモード：自分の色以外ならOK（FREEも上書きOK）
+            if (boardColors[idx] === currentTeam) return;
+            if (overwriteCounts[currentTeam] >= MAX_OV) {
+                alert("上書き上限です！");
+                return;
             }
-
-            boardColors[idx] = currentTeam;
-            applyReversiLogic(r, c, currentTeam);
-            updateUI();
+            overwriteCounts[currentTeam]++;
+        } else {
+            // 通常モード：色がついていないマスのみ
+            if (boardColors[idx] !== 0) return;
+            if (!getValidMoves().includes(idx)) return;
         }
 
-        // ひっくり返すロジック
-        function applyReversiLogic(r, c, team) {
+        // 色を塗る
+        boardColors[idx] = currentTeam;
+        // 挟んだマスをひっくり返す
+        applyReversiLogic(r, c, currentTeam);
+        updateUI();
+    }
+
+    function applyReversiLogic(r, c, team) {
+        const dirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+        dirs.forEach(([dr, dc]) => {
+            let path = [];
+            let nr = r + dr, nc = c + dc;
+            while (nr >= 0 && nr < 5 && nc >= 0 && nc < 5) {
+                const nIdx = nr * 5 + nc;
+                // 何も塗られていないマスにぶつかったらその方向は終了
+                if (boardColors[nIdx] === 0) break;
+                // 自分の色にぶつかったら、そこまでの経路をすべて自分の色にする
+                if (boardColors[nIdx] === team) {
+                    path.forEach(pIdx => boardColors[pIdx] = team);
+                    break;
+                }
+                // 相手の色なら経路に追加して進む
+                path.push(nIdx);
+                nr += dr; nc += dc;
+            }
+        });
+    }
+
+    function getValidMoves() {
+        // 全く色が塗られていない時はFREE(12)が初手
+        if (boardColors.every(v => v === 0)) return [12];
+        
+        let moves = [];
+        for (let i = 0; i < 25; i++) {
+            if (boardColors[i] !== 0) continue;
+            const r = Math.floor(i / 5), c = i % 5;
             const dirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
-            dirs.forEach(([dr, dc]) => {
-                let path = [];
-                let nr = r + dr, nc = c + dc;
-                while (nr >= 0 && nr < 5 && nc >= 0 && nc < 5) {
-                    const nIdx = nr * 5 + nc;
-                    if (boardColors[nIdx] === 0) break;
-                    if (boardColors[nIdx] === team) {
-                        path.forEach(pIdx => boardColors[pIdx] = team);
-                        break;
-                    }
-                    path.push(nIdx);
-                    nr += dr; nc += dc;
-                }
+            const hasNeighbor = dirs.some(([dr, dc]) => {
+                const nr = r + dr, nc = c + dc;
+                return nr >= 0 && nr < 5 && nc >= 0 && nc < 5 && boardColors[nr * 5 + nc] !== 0;
             });
+            if (hasNeighbor) moves.push(i);
         }
+        return moves;
+    }
 
-        // 有効な移動先の計算
-        function getValidMoves() {
-            if (boardColors.every(v => v === 0)) return [12]; // 初手はFREE
-            let moves = [];
-            for (let i = 0; i < 25; i++) {
-                if (boardColors[i] !== 0) continue;
-                const r = Math.floor(i / 5), c = i % 5;
-                const dirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
-                const hasNeighbor = dirs.some(([dr, dc]) => {
-                    const nr = r + dr, nc = c + dc;
-                    return nr >= 0 && nr < 5 && nc >= 0 && nc < 5 && boardColors[nr * 5 + nc] !== 0;
-                });
-                if (hasNeighbor) moves.push(i);
+    function updateUI() {
+        const validMoves = getValidMoves();
+        for (let i = 0; i < 25; i++) {
+            const cell = document.getElementById(`cell-${i}`);
+            // クラスを一旦リセット（freeクラスは維持しないとFREEマスの色が消えるため工夫）
+            cell.classList.remove('team-1', 'team-2', 'team-3', 'can-hit');
+            
+            // 色の反映
+            if (boardColors[i] !== 0) {
+                cell.classList.add(teamData[boardColors[i]].class);
+                // 色が塗られたらFREEの見た目（黒）を消す
+                if (boardChars[i] === "FREE") cell.classList.remove('free');
+            } else if (boardChars[i] === "FREE") {
+                cell.classList.add('free');
             }
-            return moves;
+            
+            // ヒント表示
+            const canHit = isOverwriteMode ? (boardColors[idx] !== currentTeam) // 上書きは自分以外全部
+                                           : (boardColors[i] === 0 && validMoves.includes(i));
+            
+            // 上記canHit判定の変数がループ内でidxになっていたので修正
+            const actualCanHit = isOverwriteMode ? (boardColors[i] !== currentTeam) 
+                                                 : (boardColors[i] === 0 && validMoves.includes(i));
+            
+            if (actualCanHit) cell.classList.add('can-hit');
         }
+        document.getElementById('turn-display').innerText = teamData[currentTeam].name + "の番";
+        document.getElementById('status-display').innerText = `上書き残り: ${MAX_OV - overwriteCounts[currentTeam]}回`;
+    }
 
-        // 表示の更新
-        function updateUI() {
-            const validMoves = getValidMoves();
-            for (let i = 0; i < 25; i++) {
-                const cell = document.getElementById(`cell-${i}`);
-                cell.classList.remove('team-1', 'team-2', 'team-3', 'can-hit');
-                
-                if (boardColors[i] !== 0) {
-                    cell.classList.add(teamData[boardColors[i]].class);
-                }
-                
-                const canHit = isOverwriteMode ? (boardColors[i] !== 0 && boardColors[i] !== currentTeam && CHAR_NAMES[i] !== "FREE") 
-                                              : (boardColors[i] === 0 && validMoves.includes(i));
-                if (canHit) cell.classList.add('can-hit');
-            }
-            document.getElementById('turn-display').innerText = teamData[currentTeam].name + "の番";
-            document.getElementById('status-display').innerText = `上書き残り: ${MAX_OV - overwriteCounts[currentTeam]}回`;
-        }
+    function toggleTeam() {
+        currentTeam = (currentTeam % 3) + 1;
+        isOverwriteMode = false;
+        document.getElementById('ov-btn').classList.remove('active-mode');
+        document.getElementById('ov-btn').innerText = "🔥 上書き: OFF";
+        updateUI();
+    }
 
-        function toggleTeam() {
-            currentTeam = (currentTeam % 3) + 1;
-            isOverwriteMode = false;
-            document.getElementById('ov-btn').classList.remove('active-mode');
-            document.getElementById('ov-btn').innerText = "🔥 上書き: OFF";
-            updateUI();
-        }
+    function toggleOverwrite() {
+        isOverwriteMode = !isOverwriteMode;
+        const btn = document.getElementById('ov-btn');
+        btn.classList.toggle('active-mode', isOverwriteMode);
+        btn.innerText = isOverwriteMode ? "🔥 上書き: ON" : "🔥 上書き: OFF";
+        updateUI();
+    }
 
-        function toggleOverwrite() {
-            isOverwriteMode = !isOverwriteMode;
-            const btn = document.getElementById('ov-btn');
-            btn.classList.toggle('active-mode', isOverwriteMode);
-            btn.innerText = isOverwriteMode ? "🔥 上書き: ON" : "🔥 上書き: OFF";
-            updateUI();
-        }
+    function resetGame() { if(confirm("盤面をリセットしますか？")) location.reload(); }
 
-        function resetGame() { if(confirm("盤面をリセットしますか？")) location.reload(); }
-
-        window.onload = initBoard;
-    </script>
+    window.onload = initBoard;
+</script>
 </body>
 </html>
