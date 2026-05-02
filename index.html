@@ -84,50 +84,87 @@
     </div>
 
     <script>
-        // キャラクター名の設定（12番目はFREE）
-        const CHAR_NAMES = Array.from({length: 25}, (_, i) => i === 12 ? "FREE" : `キャラ${i+1}`);
-        
-        // 状態変数
-        let boardColors = Array(25).fill(0);
-        let currentTeam = 1; 
-        let overwriteCounts = {1: 0, 2: 0, 3: 0};
-        let isOverwriteMode = false;
-        const MAX_OV = 2;
+    // 1. 全83キャラのファイル名リスト（拡張子 .png は自動で付与します）
+    // ※ 実際のファイル名に合わせて書き換えてください
+    const allCharacters = [
+        "bayonetta", "brave", "captain", "chrom", "cloud", "daisy", "dedede", "demon", 
+        "diddy", "dolly", "donkey", "duckhunt", "edge", "eflame",
+        "falco", "fox", "gamewatch", "ganon", "gaogaen", "gekkouga", "ice_climber",
+        "ike", "inkling", "jack", "kamui", "ken", "kirby", "koopa",
+        "koopajr", "krool", "link", "littlemac", "lucario", "lucas",
+        "lucina", "luigi", "mario", "mariod", "marth", "master",
+        "metaknight", "mewtwo", "murabito", "ness", "packun", "pacman", "palutena",
+        "peach", "pichu", "pickel", "pikachu", "pikmin",
+        "pit", "pitb", "ptrainer", "purin", "reflet", "richter",
+        "ridley", "robot", "rockman", "rosetta", "roy", "ryu", "samus",
+        "samusd", "sheik", "shizue", "shulk", "simon", "snake", "sonic",
+        "szerosuit", "tantan", "toonlink", "trail", "wario", "wiifit",
+        "wolf", "yoshi", "younglink", "zelda", "buddy"
+    ];
 
-        const teamData = {
-            1: { name: "🔴 赤チーム", class: "team-1" },
-            2: { name: "🔵 青チーム", class: "team-2" },
-            3: { name: "🟢 緑チーム", class: "team-3" }
-        };
+    // 2. 状態変数
+    let boardChars = []; 
+    let boardColors = Array(25).fill(0);
+    let currentTeam = 1; 
+    let overwriteCounts = {1: 0, 2: 0, 3: 0};
+    let isOverwriteMode = false;
+    const MAX_OV = 2;
 
-        // 盤面の初期化
-        function initBoard() {
-            const boardEl = document.getElementById('board');
-            boardEl.innerHTML = '';
-            for (let i = 0; i < 25; i++) {
-                const cell = document.createElement('div');
-                cell.className = 'cell';
-                cell.id = `cell-${i}`;
-                
-                if (CHAR_NAMES[i] === "FREE") {
-                    cell.classList.add('free');
-                } else {
-                    const img = document.createElement('img');
-                    img.src = `images/${CHAR_NAMES[i]}.png`;
-                    img.style.opacity = "0.3"; // 未選択時は薄く表示
-                    img.onerror = function() {
-                        this.remove();
-                        const span = document.createElement('span');
-                        span.innerText = CHAR_NAMES[i].replace("キャラ", "");
-                        cell.appendChild(span);
-                    };
-                    cell.appendChild(img);
-                }
-                cell.onclick = () => handleCellClick(i);
-                boardEl.appendChild(cell);
-            }
-            updateUI();
+    const teamData = {
+        1: { name: "🔴 赤チーム", class: "team-1" },
+        2: { name: "🔵 青チーム", class: "team-2" },
+        3: { name: "🟢 緑チーム", class: "team-3" }
+    };
+
+    // 3. シャッフル関数
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            let j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
         }
+        return array;
+    }
+
+    // 4. 盤面の初期化
+    function initBoard() {
+        // 83キャラからランダムにシャッフル
+        let shuffledAll = shuffle([...allCharacters]);
+        
+        // 先頭24キャラを抽出
+        let selected = shuffledAll.slice(0, 24);
+        
+        // 12番目（中央）に FREE を挿入して25枚にする
+        selected.splice(12, 0, "FREE");
+        boardChars = selected;
+
+        const boardEl = document.getElementById('board');
+        boardEl.innerHTML = '';
+        
+        for (let i = 0; i < 25; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+            cell.id = `cell-${i}`;
+            
+            if (boardChars[i] === "FREE") {
+                cell.classList.add('free');
+            } else {
+                const img = document.createElement('img');
+                // images/wario.png のように読み込む
+                img.src = `images/${boardChars[i]}.png`;
+                img.style.opacity = "0.3"; 
+                img.onerror = function() {
+                    this.remove();
+                    const span = document.createElement('span');
+                    span.innerText = boardChars[i];
+                    cell.appendChild(span);
+                };
+                cell.appendChild(img);
+            }
+            cell.onclick = () => handleCellClick(i);
+            boardEl.appendChild(cell);
+        }
+        updateUI();
+    }
 
         // クリック処理
         function handleCellClick(idx) {
